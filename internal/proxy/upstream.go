@@ -58,6 +58,10 @@ type ChatInput struct {
 	Title         string
 	SystemPrompt  string
 	ChatAgentID   string
+	// CustomAgent records whether ChatAgentID is a custom agent (bound per
+	// account or via the global override) rather than the default agent.
+	// When true, the caller uses the minimal tool bridge (spec 001).
+	CustomAgent   bool
 	CreateSession bool
 	DeleteSession bool
 }

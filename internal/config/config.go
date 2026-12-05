@@ -7,11 +7,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"quickwork-openai/internal/outbound"
 )
+
+// DefaultCustomAgentPrompt is the minimal instruction set used when the
+// auto-ensure (spec 001) creates a custom agent and no template is
+// configured. Ported from kuk-888/aws-quick2api (MIT): its default
+// "Coding Assistant" instructions.
+const DefaultCustomAgentPrompt = "You are a software engineering assistant. Follow the user's requested output format concisely and accurately."
 
 // Duration is a time.Duration encoded as a Go duration string ("5m", "1h").
 type Duration time.Duration
@@ -81,7 +88,14 @@ type Config struct {
 	Locale           string   `json:"locale"`
 	ThinkingEffort   string   `json:"thinking_effort"`
 	ChatAgentID      string   `json:"chat_agent_id"`
-	KeepSessions     bool     `json:"keep_sessions"`
+	// AutoEnsureCodingAgent (spec 001) makes the proxy guarantee one custom
+	// "Coding Assistant" agent per account on first use, instead of the
+	// default agent's prompt and tool policy. See internal/proxy/agent.go.
+	AutoEnsureCodingAgent bool `json:"auto_ensure_coding_agent"`
+	// CustomAgentPrompt is the instruction template used when the auto-ensure
+	// creates a custom agent. Empty means DefaultCustomAgentPrompt.
+	CustomAgentPrompt string `json:"custom_agent_prompt"`
+	KeepSessions      bool   `json:"keep_sessions"`
 	SessionReuse     bool     `json:"session_reuse"`
 	SessionTTL       Duration `json:"session_ttl"`
 	OAuth            OAuth    `json:"oauth"`
@@ -111,8 +125,10 @@ func Default() Config {
 		Surface:        "QUICK_WORK_DESKTOP_WINDOWS",
 		Timezone:       "UTC",
 		Locale:         "en-US",
-		ThinkingEffort: "",
-		KeepSessions:   false,
+		ThinkingEffort:        "",
+		AutoEnsureCodingAgent: true,
+		CustomAgentPrompt:     DefaultCustomAgentPrompt,
+		KeepSessions:          false,
 		SessionReuse:   true,
 		SessionTTL:     Duration(30 * time.Minute),
 		OAuth: OAuth{
@@ -165,6 +181,7 @@ func Load(configPath string) (*Config, error) {
 	}
 	cfg.Path = abs
 	applyDefaults(&cfg)
+	applyEnv(&cfg)
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("%s: %w", abs, err)
 	}
@@ -261,6 +278,9 @@ func applyDefaults(c *Config) {
 	if strings.TrimSpace(c.Locale) == "" {
 		c.Locale = d.Locale
 	}
+	if strings.TrimSpace(c.CustomAgentPrompt) == "" {
+		c.CustomAgentPrompt = d.CustomAgentPrompt
+	}
 	if strings.TrimSpace(c.OAuth.Provider) == "" {
 		c.OAuth.Provider = d.OAuth.Provider
 	}
@@ -281,6 +301,21 @@ func applyDefaults(c *Config) {
 	}
 	if c.Usage.MaxAttempts <= 0 {
 		c.Usage.MaxAttempts = d.Usage.MaxAttempts
+	}
+}
+
+// applyEnv overrides config file values from environment variables. Env
+// wins over config.json (spec 001): AUTO_ENSURE_CODING_AGENT toggles the
+// custom-agent auto-ensure, CUSTOM_AGENT_PROMPT replaces the template used
+// when a custom agent is created. Invalid values are ignored.
+func applyEnv(c *Config) {
+	if v, ok := os.LookupEnv("AUTO_ENSURE_CODING_AGENT"); ok {
+		if parsed, err := strconv.ParseBool(strings.TrimSpace(v)); err == nil {
+			c.AutoEnsureCodingAgent = parsed
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("CUSTOM_AGENT_PROMPT")); v != "" {
+		c.CustomAgentPrompt = v
 	}
 }
 

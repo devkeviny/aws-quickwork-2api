@@ -20,6 +20,8 @@
   "locale": "en-US",
   "thinking_effort": "",
   "chat_agent_id": "",
+  "auto_ensure_coding_agent": true,
+  "custom_agent_prompt": "You are a software engineering assistant. Follow the user's requested output format concisely and accurately.",
   "keep_sessions": false,
   "session_reuse": true,
   "session_ttl": "30m",

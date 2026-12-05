@@ -161,7 +161,9 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		ThreadID:      threadID,
 		Title:         titleFor(lastUserText(req.Messages)),
 		SystemPrompt:  instructions,
-		ChatAgentID:   s.cfg.ChatAgentID,
+		// ChatAgentID/CustomAgent are resolved per attempt in runChat:
+		// the global override wins, otherwise the per-account auto-ensure
+		// (spec 001) binds the account's custom agent.
 		CreateSession: true,
 		DeleteSession: !s.cfg.SessionReuse && !s.cfg.KeepSessions,
 	}
@@ -287,7 +289,26 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 			usedAccount = acct
 			attemptedAccounts[acct.ID] = true
 			attempts++
-			log.Printf("chat %s attempt=%d/%d account=%s", id, attempts, maxAttempts, accountLogLabel(acct))
+			// Resolve the agent for this account (spec 001): global
+			// override wins, otherwise the per-account auto-ensure binds
+			// the custom agent. Any ensure failure falls back to the
+			// default agent and never breaks the chat.
+			agentID, customAgent := ResolveChatAgentID(ctx, s.upstream, sess, acct.ID, s.accounts, s.cfg)
+			in.ChatAgentID = agentID
+			in.CustomAgent = customAgent
+			if customAgent && bridgeActive {
+				// Minimal tool bridge: the custom agent's own prompt
+				// replaces the default agent's, so the verbose block is
+				// dropped for this turn.
+				in.SystemPrompt = systemPrompt(req.Messages, buildMinimalToolBridgePrompt(&req))
+			} else {
+				in.SystemPrompt = instructions
+			}
+			agentLabel := "default"
+			if customAgent {
+				agentLabel = "custom:" + agentID
+			}
+			log.Printf("chat %s attempt=%d/%d account=%s agent=%s", id, attempts, maxAttempts, accountLogLabel(acct), agentLabel)
 			attemptStarted := time.Now()
 			res, err = s.upstream.Chat(ctx, sess, in, onEvent)
 			attemptDuration := time.Since(attemptStarted)

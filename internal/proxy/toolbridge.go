@@ -104,6 +104,26 @@ func forwardToolDefinitions(req *ChatRequest) string {
 	return "Caller tool definitions, forwarded verbatim:\n" + string(body)
 }
 
+// buildMinimalToolBridgePrompt forwards only the caller's tool schemas plus
+// a one-line marker format. Used when a custom agent is active (spec 001):
+// the custom agent's own prompt replaces the default agent's, so the verbose
+// anti-refusal block is dropped and the user_message stays clean. The
+// <caller_tool_interface> wrapper is kept so the relay notice in
+// systemPrompt still refers to a real block.
+func buildMinimalToolBridgePrompt(req *ChatRequest) string {
+	defs := forwardToolDefinitions(req)
+	if defs == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("<caller_tool_interface>\n")
+	b.WriteString(defs)
+	b.WriteString("\n\nTo call a tool, emit one marker per call: ")
+	b.WriteString(`<client_tool_call>{"name":"TOOL_NAME","arguments":{...}}</client_tool_call>`)
+	b.WriteString("\n</caller_tool_interface>")
+	return b.String()
+}
+
 // buildToolBridgePrompt defines the caller's tools and the text protocol the
 // model must use. The block is explicitly labelled as caller content so the
 // upstream prompt override cannot discard it as backend noise.

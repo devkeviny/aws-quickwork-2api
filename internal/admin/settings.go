@@ -29,6 +29,11 @@ type settings struct {
 	Locale           string          `json:"locale"`
 	ThinkingEffort   string          `json:"thinking_effort"`
 	ChatAgentID      string          `json:"chat_agent_id"`
+	// AutoEnsureCodingAgent / CustomAgentPrompt (spec 001): the custom-agent
+	// auto-ensure toggle and the template used when a custom agent is
+	// created. They round-trip through the settings JSON editor.
+	AutoEnsureCodingAgent bool   `json:"auto_ensure_coding_agent"`
+	CustomAgentPrompt     string `json:"custom_agent_prompt"`
 	KeepSessions     bool            `json:"keep_sessions"`
 	SessionReuse     bool            `json:"session_reuse"`
 	SessionTTL       config.Duration `json:"session_ttl"`
@@ -44,6 +49,7 @@ func settingsFromConfig(cfg config.Config) settings {
 		AppVersion: cfg.AppVersion, Surface: cfg.Surface, OutpostID: cfg.OutpostID,
 		WorkingSessionID: cfg.WorkingSessionID, Timezone: cfg.Timezone, Locale: cfg.Locale,
 		ThinkingEffort: cfg.ThinkingEffort, ChatAgentID: cfg.ChatAgentID, KeepSessions: cfg.KeepSessions,
+		AutoEnsureCodingAgent: cfg.AutoEnsureCodingAgent, CustomAgentPrompt: cfg.CustomAgentPrompt,
 		SessionReuse: cfg.SessionReuse, SessionTTL: cfg.SessionTTL, OAuth: cfg.OAuth, WebUI: cfg.WebUI, Usage: cfg.Usage,
 	}
 }
@@ -55,6 +61,7 @@ func (value settings) config(keys []string, path string) config.Config {
 		AppVersion: value.AppVersion, Surface: value.Surface, OutpostID: value.OutpostID,
 		WorkingSessionID: value.WorkingSessionID, Timezone: value.Timezone, Locale: value.Locale,
 		ThinkingEffort: value.ThinkingEffort, ChatAgentID: value.ChatAgentID, KeepSessions: value.KeepSessions,
+		AutoEnsureCodingAgent: value.AutoEnsureCodingAgent, CustomAgentPrompt: value.CustomAgentPrompt,
 		SessionReuse: value.SessionReuse, SessionTTL: value.SessionTTL, OAuth: value.OAuth, WebUI: value.WebUI, Usage: value.Usage, Path: path,
 	}
 }

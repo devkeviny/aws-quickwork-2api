@@ -284,6 +284,28 @@ func (m *Manager) RecordCall(ctx context.Context, id int64, usage CallUsage) {
 	}
 }
 
+// AgentBinding returns the custom-agent binding for one account, or
+// sql.ErrNoRows when the account has no binding (spec 001).
+func (m *Manager) AgentBinding(ctx context.Context, accountID int64) (store.AgentBinding, error) {
+	return m.store.AgentBinding(ctx, accountID)
+}
+
+// SetAgentBinding stores the custom-agent binding for an account.
+func (m *Manager) SetAgentBinding(ctx context.Context, b store.AgentBinding) error {
+	return m.store.SetAgentBinding(ctx, b)
+}
+
+// ClearAgentBinding removes the custom-agent binding for an account, so
+// later calls use the default agent again.
+func (m *Manager) ClearAgentBinding(ctx context.Context, accountID int64) error {
+	return m.store.DeleteAgentBinding(ctx, accountID)
+}
+
+// ListAgentBindings returns every stored custom-agent binding.
+func (m *Manager) ListAgentBindings(ctx context.Context) ([]store.AgentBinding, error) {
+	return m.store.ListAgentBindings(ctx)
+}
+
 // EnabledCount returns the number of accounts in rotation.
 func (m *Manager) EnabledCount(ctx context.Context) (int, error) {
 	list, err := m.store.Enabled(ctx)

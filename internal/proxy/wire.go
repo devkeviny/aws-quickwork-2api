@@ -506,3 +506,36 @@ func isGatewayProvider(provider string) bool {
 	p := strings.ToLower(provider)
 	return p == "gateway" || p == "social_gateway"
 }
+
+// ---------------------------------------------------------------------------
+// Custom-agent control frames (spec 001).
+//
+// The native WebSocket protocol also carries agent management: listing the
+// account's chat agents, creating a draft, configuring it, and publishing
+// it. The frame shapes are ported from kuk-888/aws-quick2api (MIT), which
+// uses them to guarantee one minimal "Coding Assistant" agent per account
+// so the default agent's prompt and tool policy stop overriding the
+// caller's instructions. Frames are plain JSON envelopes
+// {"type": ..., "payload": {...}} carried by the gateway/AIDP codecs above.
+// ---------------------------------------------------------------------------
+
+const (
+	// agentFrameGetChatAgents lists the account's chat agents.
+	agentFrameGetChatAgents = "get_chat_agents"
+	// agentFrameCreateAgentDraft starts a new custom agent draft.
+	agentFrameCreateAgentDraft = "create_agent_draft"
+	// agentFrameUpdateChatAgentConfig writes name/description/instructions
+	// into a draft.
+	agentFrameUpdateChatAgentConfig = "update_chat_agent_config"
+	// agentFramePublishAgentDraft publishes a configured draft.
+	agentFramePublishAgentDraft = "publish_agent_draft"
+
+	// agentEventChatAgentsUpdated answers get_chat_agents.
+	agentEventChatAgentsUpdated = "chat_agents_updated"
+	// agentEventAgentDraftCreated answers create_agent_draft.
+	agentEventAgentDraftCreated = "agent_draft_created"
+	// agentEventSessionEstablished / agentEventConnected mark the control
+	// session as ready to accept agent frames.
+	agentEventSessionEstablished = "session_established"
+	agentEventConnected          = "connected"
+)

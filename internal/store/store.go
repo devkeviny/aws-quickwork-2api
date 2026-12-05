@@ -190,6 +190,13 @@ CREATE TABLE IF NOT EXISTS account_credits (
 	reported_calls INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (account_id, unit)
 );
+CREATE TABLE IF NOT EXISTS account_agents (
+	account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+	agent_id TEXT NOT NULL DEFAULT '',
+	agent_name TEXT NOT NULL DEFAULT '',
+	created_at INTEGER NOT NULL DEFAULT 0,
+	updated_at INTEGER NOT NULL DEFAULT 0
+);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -429,6 +436,74 @@ func (s *Store) SetDisabled(ctx context.Context, id int64, disabled bool) error 
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE accounts SET disabled=? WHERE id=?`, v, id)
 	return err
+}
+
+// AgentBinding is one account's bound custom QuickWork agent (spec 001).
+// The agent is created on the account's tenant by the auto-ensure and
+// reused as chat_agent_id for every later call on that account.
+type AgentBinding struct {
+	AccountID int64  `json:"account_id"`
+	AgentID   string `json:"agent_id"`
+	AgentName string `json:"agent_name"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
+// AgentBinding returns the custom-agent binding for one account, or
+// sql.ErrNoRows when the account has no binding (default agent).
+func (s *Store) AgentBinding(ctx context.Context, accountID int64) (AgentBinding, error) {
+	var b AgentBinding
+	err := s.db.QueryRowContext(ctx,
+		`SELECT account_id, agent_id, agent_name, created_at, updated_at FROM account_agents WHERE account_id=?`,
+		accountID).Scan(&b.AccountID, &b.AgentID, &b.AgentName, &b.CreatedAt, &b.UpdatedAt)
+	return b, err
+}
+
+// SetAgentBinding inserts or replaces the custom-agent binding for an
+// account. AgentID must already be the normalized short ID.
+func (s *Store) SetAgentBinding(ctx context.Context, b AgentBinding) error {
+	now := time.Now().Unix()
+	if b.CreatedAt == 0 {
+		b.CreatedAt = now
+	}
+	b.UpdatedAt = now
+	_, err := s.db.ExecContext(ctx, `
+INSERT INTO account_agents (account_id, agent_id, agent_name, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(account_id) DO UPDATE SET
+	agent_id=excluded.agent_id,
+	agent_name=excluded.agent_name,
+	updated_at=excluded.updated_at`,
+		b.AccountID, b.AgentID, b.AgentName, b.CreatedAt, b.UpdatedAt)
+	return err
+}
+
+// DeleteAgentBinding removes the custom-agent binding for an account, so
+// later calls use the default agent again. It does not delete the agent
+// itself from the upstream tenant.
+func (s *Store) DeleteAgentBinding(ctx context.Context, accountID int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM account_agents WHERE account_id=?`, accountID)
+	return err
+}
+
+// ListAgentBindings returns every stored custom-agent binding ordered by
+// account ID.
+func (s *Store) ListAgentBindings(ctx context.Context) ([]AgentBinding, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT account_id, agent_id, agent_name, created_at, updated_at FROM account_agents ORDER BY account_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]AgentBinding, 0, 8)
+	for rows.Next() {
+		var b AgentBinding
+		if err := rows.Scan(&b.AccountID, &b.AgentID, &b.AgentName, &b.CreatedAt, &b.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, b)
+	}
+	return out, rows.Err()
 }
 
 func truncate(s string, n int) string {

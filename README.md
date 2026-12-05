@@ -25,6 +25,7 @@ A single Go executable handles native OAuth / PKCE login, SQLite account storage
 - Persistent per-account upstream attempt counts, cumulative attempt time, official token / USD / ACP credit reports, and manual or scheduled official monthly-minute quota sync.
 - Oversized user messages use upstream attachments with DLP checks when available, falling back to byte-budgeted middle truncation.
 - Optional `chat_agent_id` to select a custom QuickWork agent instead of the default agent's prompt and tool policy.
+- Automatic custom-agent ensure (spec 001): on first use of an account, the proxy finds or creates and publishes a minimal `Coding Assistant` agent and binds it as `chat_agent_id`, so the default agent's ~60K-token prompt and "AWS Quick" identity no longer override the caller's instructions. Toggle with `auto_ensure_coding_agent` / `AUTO_ENSURE_CODING_AGENT` and the `custom_agent_prompt` / `CUSTOM_AGENT_PROMPT` template. The auto-ensure protocol (list/create/publish agent frames over the native WebSocket) is ported from [kuk-888/aws-quick2api](https://github.com/kuk-888/aws-quick2api) (MIT).
 
 ## Requirements
 
